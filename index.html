@@ -21,6 +21,10 @@
   .ctrl .hint { font-size: 0.8em; color: #666; }
   .plots { background: #fff; padding: 15px 20px; border-radius: 6px; flex: 1; min-width: 320px; }
   canvas { width: 100%; display: block; }
+  .eqs { margin-top: 15px; border-top: 1px solid #ddd; padding-top: 10px; }
+  .eqs summary { cursor: pointer; font-weight: bold; }
+  .eqs .eq { font-family: 'Times New Roman', serif; font-size: 1.1em; margin: 8px 0 8px 15px; }
+  .eqs .key { font-size: 0.85em; color: #444; line-height: 1.6; }
   .credit { font-size: 0.85em; color: #666; margin-top: 20px; }
 </style>
 </head>
@@ -34,9 +38,14 @@
       <li>Sphere size</li>
       <li>Sphere depth (to centre)</li>
       <li>Susceptibility of sphere material</li>
-      <li>Earth's field (strength and inclination)</li>
+      <li>Earth's field (strength, and inclination via latitude)</li>
     </ul>
-    The code produces a plot showing 1) total field anomaly, 2) anomaly in a vertical orientation, 3) the modelled structure.<br>
+    The code produces a plot showing 1) the magnetic anomaly, 2) the modelled structure.<br><br>
+    The anomaly can be displayed as either the <b>Total Field Anomaly</b> or the <b>Vertical Anomaly</b> (select under the sliders). Most magnetic surveys record the total field anomaly.
+    <ul>
+      <li><b>Total Field Anomaly:</b> the magnitude of the measured field minus the magnitude of the Earth's main (IGRF) field at that location.</li>
+      <li><b>Vertical Anomaly:</b> the anomalous field resolved onto the vertical axis.</li>
+    </ul>
     Equations for a dipole source are based on: p.87, chp 3.6.3 of <i>Applied Geophysics</i> by Telford, Geldart &amp; Sheriff.<br><br>
     <b>TO RUN:</b> move the sliders. The figure updates automatically.
   </div>
@@ -75,6 +84,18 @@
 
     <div class="plots">
       <canvas id="cv"></canvas>
+      <details class="eqs">
+        <summary>Show equations for a magnetically susceptible sphere</summary>
+        <p>Based on p.87, chp 3.6.3 of <i>Applied Geophysics</i> by Telford, Geldart &amp; Sheriff.</p>
+        <p class="eq">tan I = 2 tan &lambda;</p>
+        <p class="eq">M = k B</p>
+        <p class="eq">V = <sup>4</sup>&frasl;<sub>3</sub> &pi; R<sup>3</sup></p>
+        <p class="eq">m = M V</p>
+        <p class="eq">r = &radic;(x<sup>2</sup> + z<sup>2</sup>)</p>
+        <p class="eq">&Delta;T(x) = (m / r<sup>5</sup>) [ (3cos<sup>2</sup>I &minus; 1) x<sup>2</sup> &minus; 6xz sin I cos I + (3sin<sup>2</sup>I &minus; 1) z<sup>2</sup> ]</p>
+        <p class="eq">&Delta;Z(x) = (m / r<sup>5</sup>) [ (2z<sup>2</sup> &minus; x<sup>2</sup>) sin I &minus; 3xz cos I ]</p>
+        <p class="key">&lambda; = latitude &nbsp;&middot;&nbsp; I = inclination of Earth's field &nbsp;&middot;&nbsp; k = susceptibility &nbsp;&middot;&nbsp; B = Earth's field strength (nT) &nbsp;&middot;&nbsp; M = magnetisation (magnetic moment per unit volume) &nbsp;&middot;&nbsp; R = radius of sphere &nbsp;&middot;&nbsp; V = volume of sphere &nbsp;&middot;&nbsp; m = magnetic moment &nbsp;&middot;&nbsp; x = horizontal distance from the centre of the sphere &nbsp;&middot;&nbsp; z = depth to centre of sphere &nbsp;&middot;&nbsp; r = total distance to centre of sphere &nbsp;&middot;&nbsp; &Delta;T = total field anomaly &nbsp;&middot;&nbsp; &Delta;Z = vertical anomaly</p>
+      </details>
     </div>
   </div>
 
@@ -222,8 +243,14 @@ function modelPanel(box, p) {
   ctx.restore();
   // N / S labels at top of section
   ctx.fillStyle = '#000'; ctx.font = 'bold 13px Arial'; ctx.textBaseline = 'bottom';
-  ctx.textAlign = 'left';  ctx.fillText('S', box.x, box.y - 3);
-  ctx.textAlign = 'right'; ctx.fillText('N', box.x + box.w, box.y - 3);
+  ctx.textAlign = 'left';  ctx.fillText('S', box.x, box.y - 17);
+  ctx.textAlign = 'right'; ctx.fillText('N', box.x + box.w, box.y - 17);
+  if (p.lat !== 0) {
+    const nPole = p.lat > 0;   // northern hemisphere: N end is closer to the pole
+    ctx.font = '11px Arial';
+    ctx.textAlign = 'left';  ctx.fillText(nPole ? '(closer to the equator)' : '(closer to the pole)', box.x, box.y - 3);
+    ctx.textAlign = 'right'; ctx.fillText(nPole ? '(closer to the pole)' : '(closer to the equator)', box.x + box.w, box.y - 3);
+  }
   frame(box, [-40, -20, 0, 20, 40], [0, 10, 20, 30, 40], sx, sy, 'Depth (m)', 'Horz Dist (m)');
 }
 
@@ -242,7 +269,7 @@ function draw() {
 
   const { w, h } = setup();
   ctx.clearRect(0, 0, w, h);
-  const left = 75, right = 15, top = 10, gap = 45, bottom = 45;
+  const left = 75, right = 15, top = 10, gap = 60, bottom = 45;
   const ph = (h - top - bottom - gap) / 2;
   const boxes = [0, 1].map(i => ({ x: left, y: top + i * (ph + gap), w: w - left - right, h: ph }));
 
