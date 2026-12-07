@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Magnetic Anomaly over a Buried Sphere</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; color: #222; }
+  .wrap { max-width: 1150px; margin: 0 auto; }
+  h1 { font-size: 1.5em; margin: 0 0 10px; }
+  .intro { background: #fff; padding: 15px 20px; border-radius: 6px; margin-bottom: 20px; line-height: 1.5; }
+  .intro ul { margin: 6px 0; }
+  .main { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .controls { background: #fff; padding: 15px 20px; border-radius: 6px; width: 300px; box-sizing: border-box; }
+  .controls h2, .plots h2 { font-size: 1.1em; margin: 0 0 10px; }
+  .ctrl { margin-bottom: 16px; }
+  .ctrl label { display: block; font-weight: bold; font-size: 0.9em; margin-bottom: 4px; }
+  .ctrl .val { float: right; font-weight: normal; }
+  .ctrl input[type=range] { width: 100%; }
+  .ctrl label.tick { font-weight: normal; display: block; margin: 4px 0; cursor: pointer; }
+  .ctrl .hint { font-size: 0.8em; color: #666; }
+  .plots { background: #fff; padding: 15px 20px; border-radius: 6px; flex: 1; min-width: 320px; }
+  canvas { width: 100%; display: block; }
+  .eqs { margin-top: 15px; border-top: 1px solid #ddd; padding-top: 10px; }
+  .eqs summary { cursor: pointer; font-weight: bold; }
+  .eqs .eq { font-family: 'Times New Roman', serif; font-size: 1.1em; margin: 8px 0 8px 15px; }
+  .eqs .key { font-size: 0.85em; color: #444; line-height: 1.6; }
+  .credit { font-size: 0.85em; color: #666; margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MAGNETIC ANOMALY OVER A BURIED SPHERE</h1>
+  <div class="intro">
+    This code computes the predicted magnetic anomaly over a buried sphere (which approximates a dipole), based on its induced magnetisation.<br>
+    The user can adjust the model in terms of:
+    <ul>
+      <li>Sphere size</li>
+      <li>Sphere depth (to centre)</li>
+      <li>Susceptibility of sphere material</li>
+      <li>Earth's field (strength, and inclination via latitude)</li>
+    </ul>
+    The code produces a plot showing 1) the magnetic anomaly, 2) the modelled structure.<br><br>
+    The anomaly can be displayed as either the <b>Total Field Anomaly</b> or the <b>Vertical Anomaly</b> (select under the sliders). Most magnetic surveys record the total field anomaly.
+    <ul>
+      <li><b>Total Field Anomaly:</b> the magnitude of the measured field minus the magnitude of the Earth's main (IGRF) field at that location.</li>
+      <li><b>Vertical Anomaly:</b> the anomalous field resolved onto the vertical axis.</li>
+    </ul>
+    Equations for a dipole source are based on: p.87, chp 3.6.3 of <i>Applied Geophysics</i> by Telford, Geldart &amp; Sheriff.<br><br>
+    <b>TO RUN:</b> move the sliders. The figure updates automatically.
+  </div>
+
+  <div class="main">
+    <div class="controls">
+      <h2>Model parameters</h2>
+      <div class="ctrl">
+        <label>Depth to centre of sphere (m) <span class="val" id="zVal"></span></label>
+        <input type="range" id="z" min="5" max="35" step="0.5" value="10">
+      </div>
+      <div class="ctrl">
+        <label>Radius of sphere (m) <span class="val" id="rVal"></span></label>
+        <input type="range" id="rad" min="0.5" max="10" step="0.25" value="2.5">
+      </div>
+      <div class="ctrl">
+        <label>Susceptibility of sphere material <span class="val" id="kVal"></span></label>
+        <input type="range" id="k" min="0" max="0.5" step="0.005" value="0.1">
+        <div class="hint">0.1 is roughly correct for a buried metal object</div>
+      </div>
+      <div class="ctrl">
+        <label>Latitude (&deg;) <span class="val" id="latVal"></span></label>
+        <input type="range" id="lat" min="-90" max="90" step="1" value="45">
+        <div class="hint">Inclination calculated from tan I = 2 tan(latitude)</div>
+      </div>
+      <div class="ctrl">
+        <label>Earth's field strength (nT) <span class="val" id="bVal"></span></label>
+        <input type="range" id="b" min="25000" max="65000" step="500" value="45000">
+      </div>
+      <div class="ctrl">
+        <label>Anomaly to plot</label>
+        <label class="tick"><input type="radio" name="plot" id="pTotal" value="total" checked> Total field anomaly</label>
+        <label class="tick"><input type="radio" name="plot" id="pVert" value="vert"> Vertical anomaly</label>
+      </div>
+    </div>
+
+    <div class="plots">
+      <canvas id="cv"></canvas>
+      <details class="eqs">
+        <summary>Show equations for a magnetically susceptible sphere</summary>
+        <p>Based on p.87, chp 3.6.3 of <i>Applied Geophysics</i> by Telford, Geldart &amp; Sheriff.</p>
+        <p class="eq">tan I = 2 tan &lambda;</p>
+        <p class="eq">M = k B</p>
+        <p class="eq">V = <sup>4</sup>&frasl;<sub>3</sub> &pi; R<sup>3</sup></p>
+        <p class="eq">m = M V</p>
+        <p class="eq">r = &radic;(x<sup>2</sup> + z<sup>2</sup>)</p>
+        <p class="eq">&Delta;T(x) = (m / r<sup>5</sup>) [ (3cos<sup>2</sup>I &minus; 1) x<sup>2</sup> &minus; 6xz sin I cos I + (3sin<sup>2</sup>I &minus; 1) z<sup>2</sup> ]</p>
+        <p class="eq">&Delta;Z(x) = (m / r<sup>5</sup>) [ (2z<sup>2</sup> &minus; x<sup>2</sup>) sin I &minus; 3xz cos I ]</p>
+        <p class="key">&lambda; = latitude &nbsp;&middot;&nbsp; I = inclination of Earth's field &nbsp;&middot;&nbsp; k = susceptibility &nbsp;&middot;&nbsp; B = Earth's field strength (nT) &nbsp;&middot;&nbsp; M = magnetisation (magnetic moment per unit volume) &nbsp;&middot;&nbsp; R = radius of sphere &nbsp;&middot;&nbsp; V = volume of sphere &nbsp;&middot;&nbsp; m = magnetic moment &nbsp;&middot;&nbsp; x = horizontal distance from the centre of the sphere &nbsp;&middot;&nbsp; z = depth to centre of sphere &nbsp;&middot;&nbsp; r = total distance to centre of sphere &nbsp;&middot;&nbsp; &Delta;T = total field anomaly &nbsp;&middot;&nbsp; &Delta;Z = vertical anomaly</p>
+      </details>
+    </div>
+  </div>
+
+  <div class="credit">Made by: Jenny Jenkins 18/11/21</div>
+</div>
+
+<script>
+const ids = ['z', 'rad', 'k', 'lat', 'b', 'pTotal', 'pVert'];
+const el = id => document.getElementById(id);
+const canvas = el('cv');
+const ctx = canvas.getContext('2d');
+
+// choose a "nice" axis limit just above the largest absolute anomaly value
+function niceMax(v) {
+  if (!(v > 0)) return 10;
+  const e = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const f of [1, 2, 2.5, 5, 10]) if (f * e >= v * 1.1) return f * e;
+  return 10 * e;
+}
+function fmt(v) { return Math.abs(v) >= 10000 ? v.toExponential(1) : +v.toPrecision(3); }
+const X = [];                           // horizontal distance (m), as np.arange(-50,50)
+for (let i = -50; i < 50; i++) X.push(i);
+const XMIN = -50, XMAX = 49;
+
+function compute(p) {
+  const M = p.k * p.B;                                  // magnetisation
+  const vol = (4 / 3) * Math.PI * Math.pow(p.radius, 3);
+  const m = M * vol;                                    // magnetic moment
+  const I = p.I * Math.PI / 180;
+  const s = Math.sin(I), c = Math.cos(I), Z = p.Z;
+  const F = [], V = [];
+  for (const x of X) {
+    const r = Math.sqrt(x * x + Z * Z);
+    const r5 = Math.pow(r, 5);
+    // Total anomalous field strength
+    F.push((m / r5) * ((3 * c * c - 1) * x * x - 6 * x * Z * s * c + (3 * s * s - 1) * Z * Z));
+    // Anomaly strength in Z direction
+    V.push((m / r5) * ((2 * Z * Z - x * x) * s - 3 * x * Z * c));
+  }
+  return { F, V };
+}
+
+function setup() {
+  const w = canvas.clientWidth;
+  const h = w * 6 / 7;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  canvas.style.height = h + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w, h };
+}
+
+function axes(box, xmin, xmax, ymin, ymax, yInvert) {
+  const sx = v => box.x + (v - xmin) / (xmax - xmin) * box.w;
+  const sy = v => yInvert ? box.y + (v - ymin) / (ymax - ymin) * box.h
+                          : box.y + box.h - (v - ymin) / (ymax - ymin) * box.h;
+  return { sx, sy };
+}
+
+function frame(box, ticksX, ticksY, sx, sy, ylabel, xlabel) {
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.strokeRect(box.x, box.y, box.w, box.h);
+  ctx.fillStyle = '#000'; ctx.font = '11px Arial';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const t of ticksX) {
+    const px = sx(t);
+    ctx.beginPath(); ctx.moveTo(px, box.y + box.h); ctx.lineTo(px, box.y + box.h + 4); ctx.stroke();
+    ctx.fillText(t, px, box.y + box.h + 6);
+  }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const t of ticksY) {
+    const py = sy(t);
+    ctx.beginPath(); ctx.moveTo(box.x - 4, py); ctx.lineTo(box.x, py); ctx.stroke();
+    ctx.fillText(t, box.x - 6, py);
+  }
+  ctx.save();
+  ctx.translate(box.x - 58, box.y + box.h / 2); ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '12px Arial';
+  ctx.fillText(ylabel, 0, 0);
+  ctx.restore();
+  if (xlabel) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = '12px Arial';
+    ctx.fillText(xlabel, box.x + box.w / 2, box.y + box.h + 22);
+  }
+}
+
+function dashed(x1, y1, x2, y2) {
+  ctx.strokeStyle = 'grey'; ctx.setLineDash([6, 4]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function anomalyPanel(box, data, colour, label) {
+  const YMAX = 1000;   // fixed amplitude axis limit (nT)
+  const { sx, sy } = axes(box, XMIN, XMAX, -YMAX, YMAX, false);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
+  dashed(sx(XMIN), sy(0), sx(XMAX), sy(0));          // zero line
+  dashed(sx(0), sy(YMAX), sx(0), sy(-YMAX));         // zero line
+  ctx.strokeStyle = colour; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  X.forEach((x, i) => { const px = sx(x), py = sy(data[i]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+  ctx.stroke();
+  ctx.fillStyle = '#000'; ctx.font = '12px Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(label, sx(10), sy(YMAX - YMAX / 5));
+  ctx.restore();
+  const yt = []; for (let i = -4; i <= 4; i++) yt.push(fmt(i * YMAX / 4));
+  frame(box, [-40, -20, 0, 20, 40], yt, sx, sy, 'Mag anomaly (nT)');
+}
+
+function modelPanel(box, p) {
+  const { sx, sy } = axes(box, XMIN, XMAX, 0, 40, true);   // depth increases downwards
+  const I = p.I * Math.PI / 180;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
+  ctx.fillStyle = '#8c564b'; ctx.fillRect(box.x, box.y, box.w, box.h);   // ground
+  // modelled sphere
+  const kx = box.w / (XMAX - XMIN), ky = box.h / 40;
+  ctx.fillStyle = 'grey';
+  ctx.beginPath();
+  ctx.ellipse(sx(0), sy(p.Z), p.radius * kx, p.radius * ky, 0, 0, 2 * Math.PI);
+  ctx.fill();
+  // magnetic N/S poles in sphere
+  const sX = 0 - Math.cos(I) * p.radius, sZ = p.Z - Math.sin(I) * p.radius;
+  const nX = 0 + Math.cos(I) * p.radius, nZ = p.Z + Math.sin(I) * p.radius;
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(sx(sX), sy(sZ)); ctx.lineTo(sx(nX), sy(nZ)); ctx.stroke();
+  ctx.fillStyle = 'blue'; ctx.beginPath(); ctx.arc(sx(sX), sy(sZ), 3, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = 'red';  ctx.beginPath(); ctx.arc(sx(nX), sy(nZ), 3, 0, 2 * Math.PI); ctx.fill();
+  // arrow for inclination
+  const ax0 = sx(-40), ay0 = sy(10);
+  const ax1 = sx(-40 + Math.cos(I) * 7.5), ay1 = sy(10 + Math.sin(I) * 7.5);
+  ctx.strokeStyle = '#000'; ctx.fillStyle = '#000'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(ax1, ay1); ctx.stroke();
+  const ang = Math.atan2(ay1 - ay0, ax1 - ax0);
+  ctx.beginPath();
+  ctx.moveTo(ax1 + 8 * Math.cos(ang), ay1 + 8 * Math.sin(ang));
+  ctx.lineTo(ax1 + 6 * Math.cos(ang + Math.PI / 2), ay1 + 6 * Math.sin(ang + Math.PI / 2));
+  ctx.lineTo(ax1 + 6 * Math.cos(ang - Math.PI / 2), ay1 + 6 * Math.sin(ang - Math.PI / 2));
+  ctx.closePath(); ctx.fill();
+  ctx.font = '12px Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('Inc', ax0 - 22, ay0 + 4);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.fillText('Inclination = ' + p.I.toFixed(1) + '\u00B0', box.x + box.w - 8, box.y + 8);
+  ctx.restore();
+  // N / S labels at top of section
+  ctx.fillStyle = '#000'; ctx.font = 'bold 13px Arial'; ctx.textBaseline = 'bottom';
+  ctx.textAlign = 'left';  ctx.fillText('S', box.x, box.y - 17);
+  ctx.textAlign = 'right'; ctx.fillText('N', box.x + box.w, box.y - 17);
+  if (p.lat !== 0) {
+    const nPole = p.lat > 0;   // northern hemisphere: N end is closer to the pole
+    ctx.font = '11px Arial';
+    ctx.textAlign = 'left';  ctx.fillText(nPole ? '(closer to the equator)' : '(closer to the pole)', box.x, box.y - 3);
+    ctx.textAlign = 'right'; ctx.fillText(nPole ? '(closer to the pole)' : '(closer to the equator)', box.x + box.w, box.y - 3);
+  }
+  frame(box, [-40, -20, 0, 20, 40], [0, 10, 20, 30, 40], sx, sy, 'Depth (m)', 'Horz Dist (m)');
+}
+
+function draw() {
+  const p = {
+    Z: +el('z').value, radius: +el('rad').value, k: +el('k').value,
+    lat: +el('lat').value, B: +el('b').value
+  };
+  // Tan I = 2 tan(latitude)
+  p.I = Math.atan(2 * Math.tan(p.lat * Math.PI / 180)) * 180 / Math.PI;
+  el('zVal').textContent = p.Z;
+  el('rVal').textContent = p.radius;
+  el('kVal').textContent = p.k.toFixed(3);
+  el('latVal').textContent = p.lat;
+  el('bVal').textContent = p.B;
+
+  const { w, h } = setup();
+  ctx.clearRect(0, 0, w, h);
+  const left = 75, right = 15, top = 10, gap = 60, bottom = 45;
+  const ph = (h - top - bottom - gap) / 2;
+  const boxes = [0, 1].map(i => ({ x: left, y: top + i * (ph + gap), w: w - left - right, h: ph }));
+
+  const { F, V } = compute(p);
+  if (el('pTotal').checked) anomalyPanel(boxes[0], F, '#000', 'Total Field Anomaly');
+  else anomalyPanel(boxes[0], V, 'red', 'Vertical Anomaly');
+  modelPanel(boxes[1], p);
+}
+
+ids.forEach(id => el(id).addEventListener('input', draw));
+window.addEventListener('resize', draw);
+draw();
+</script>
+</body>
+</html>
